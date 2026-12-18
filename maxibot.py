@@ -69,18 +69,11 @@ async def on_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
     except Exception as e:
         await update.message.reply_text(f"Alamak error: {e}")
 
-def run_flask():
-    flask_app = Flask(__name__)
-    @app.route("/")
-    def home():
-        return "MaxiBot is Live!"
-    app.run(host="0.0.0.0", port=PORT)
+def run_bot():
+    app_bot.run_polling()
 
 if __name__ == "__main__":
-    threading.Thread(target=run_flask, daemon=True).start()
-    app_bot = ApplicationBuilder().token(BOT_TOKEN).build()
-    app_bot.add_handler(CommandHandler("start", start))
-    app_bot.add_handler(CallbackQueryHandler(on_button))
-    app_bot.add_handler(MessageHandler(filters.PHOTO, on_photo))
-    print("MaxiBot 30 AI - Running...")
-    app_bot.run_polling()
+    import threading
+    threading.Thread(target=run_bot, daemon=True).start()
+    flask_app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 10000)))
+    
