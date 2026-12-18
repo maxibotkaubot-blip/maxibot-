@@ -6,6 +6,11 @@ from telegram.ext import ApplicationBuilder, CommandHandler, CallbackQueryHandle
 
 BOT_TOKEN = os.environ.get("BOT_TOKEN")
 PORT = int(os.environ.get("PORT", 10000))
+flask_app = Flask(__name__)
+
+@flask_app.route("/")
+def home():
+    return "MaxiBot is Live!"
 
 MENU = {
     "orang": ["Tukar Background","Tukar Baju / Outfit","Tukar Rambut","Wajah Kartun / Anime","Wajah 3D Pixar","Gambar Profile Cantik","Gambar Pasangan / Kahwin","Gambar Baby / Anak","Gambar Raya","Tukar Umur Muda / Tua"],
@@ -69,7 +74,10 @@ async def on_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
     except Exception as e:
         await update.message.reply_text(f"Alamak error: {e}")
 
-def run_bot():
+def run_bot(): app_bot = ApplicationBuilder().token(BOT_TOKEN).build()
+app_bot.add_handler(CommandHandler("start", start))
+app_bot.add_handler(CallbackQueryHandler(on_button))
+app_bot.add_handler(MessageHandler(filters.PHOTO, on_photo))
     app_bot.run_polling()
 
 if __name__ == "__main__":
