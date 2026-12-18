@@ -77,7 +77,7 @@ async def on_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
 app_bot = ApplicationBuilder().token(BOT_TOKEN).build()
 app_bot.add_handler(CommandHandler("start", start))
 app_bot.add_handler(CallbackQueryHandler(on_button))
-app_bot.add_handler(MessageHandler(filters.PHOTO, on_photo)
+app_bot.add_handler(MessageHandler(filters.PHOTO, on_photo))
 def run_bot():
     app_bot.run_polling()
 
