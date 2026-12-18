@@ -1,86 +1,69 @@
-import os, io, threading
+import os, io, threading, json, requests, time
 from flask import Flask
-from PIL import Image, ImageEnhance, ImageDraw
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import ApplicationBuilder, CommandHandler, CallbackQueryHandler, MessageHandler, ContextTypes, filters
 
 BOT_TOKEN = os.environ.get("BOT_TOKEN")
+REPLICATE_TOKEN = os.environ.get("REPLICATE_API_TOKEN")
+ADMIN_ID = os.environ.get("ADMIN_ID", "")
 PORT = int(os.environ.get("PORT", 10000))
 flask_app = Flask(__name__)
 
 @flask_app.route("/")
-def home():
-    return "MaxiBot is Live!"
+def home(): return "MaxiBot Live!"
 
-MENU = {
-    "orang": ["Tukar Background","Tukar Baju / Outfit","Tukar Rambut","Wajah Kartun / Anime","Wajah 3D Pixar","Gambar Profile Cantik","Gambar Pasangan / Kahwin","Gambar Baby / Anak","Gambar Raya","Tukar Umur Muda / Tua"],
-    "bisnes": ["Poster Kedai / Makanan","Produk Jadi Premium","Logo Kedai","Menu Makanan Sedap","Saiz Shopee / TikTok / FB","Kedai Nampak Viral","Script / Caption Iklan"],
-    "edit": ["Buang Orang / Objek","HD kan Gambar Blur","Tukar Musim / Suasana","Gambar Jadi Lukisan","Buang Watermark / Background","Hitam Putih Jadi Warna"],
-    "lain": ["Video Pendek Dari Gambar","Gambar Jadi Sticker WA","Gambar Rumah / Deco","Kereta Nampak Premium","Makanan Jadi 3D Comel","Kad Jemputan / Ucapan","Cover Lagu / YouTube"],
-}
-CAT_NAMES = {"orang":"👤 Gambar Orang","bisnes":"🏪 Kedai / Bisnes","edit":"✨ Edit Gambar","lain":"🔥 Lain-lain Power"}
+CREDIT_FILE = "credits.json"
+def load_credits():
+    try:
+        with open(CREDIT_FILE) as f: return json.load(f)
+    except: return {}
+def save_credits(d):
+    with open(CREDIT_FILE, "w") as f: json.dump(d, f)
+def get_credit(uid): return load_credits().get(str(uid), 2)
+def set_credit(uid, val):
+    d = load_credits(); d[str(uid)] = val; save_credits(d)
+def add_credit(uid, val): set_credit(uid, get_credit(uid)+val)
 
-def main_menu():
-    kb = [[InlineKeyboardButton("👤 Gambar Orang (10)", callback_data="cat_orang")],[InlineKeyboardButton("🏪 Kedai / Bisnes (7)", callback_data="cat_bisnes")],[InlineKeyboardButton("✨ Edit Gambar (6)", callback_data="cat_edit")],[InlineKeyboardButton("🔥 Lain-lain Power (7)", callback_data="cat_lain")]]
-    return InlineKeyboardMarkup(kb)
-
-def cat_menu(cat):
-    kb = [[InlineKeyboardButton(x, callback_data=f"ai_{cat}_{i}")] for i, x in enumerate(MENU[cat])]
-    kb.append([InlineKeyboardButton("⬅️ Balik Menu", callback_data="back")])
-    return InlineKeyboardMarkup(kb)
+HARGA = "💰 HARGA MAXIBOT\n\n1 gambar = 1 kredit\nRM5 = 10 kredit\nRM10 = 25 kredit\nRM20 = 60 kredit\n\nCara beli:\n1. Bank in ke Maybank kau - TUKAR NOMBOR NI\n2. Hantar resit kat sini\n3. Admin tambah kredit kau\n\nTaip /start untuk mula"
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    context.user_data.clear()
-    await update.message.reply_text("🤖 *MaxiBot - 30 Jenis AI Malaysia*\n\nFREE untuk test sekarang!\n\nPilih kategori dulu:", parse_mode="Markdown", reply_markup=main_menu())
+    uid = update.effective_user.id
+    c = get_credit(uid)
+    kb = [[InlineKeyboardButton("🛒 Beli Kredit", callback_data="beli")],[InlineKeyboardButton("🎨 Mula Edit", callback_data="mula")]]
+    await update.message.reply_text(f"🤖 MaxiBot AI Betul-Betul POWER\n\nKredit kau: {c}\n\nTaip je apa kau nak, contoh:\ntukar baju jadi baju melayu merah\ntukar background jadi kat Paris\njadikan muka ni kartun pixar\n\nLepas taip, hantar 1 gambar.", reply_markup=InlineKeyboardMarkup(kb))
+
+async def beli(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await update.message.reply_text(HARGA)
+
+async def tambah(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if str(update.effective_user.id) != str(ADMIN_ID):
+        await update.message.reply_text("Admin je boleh guna ni.")
+        return
+    try:
+        _, target, amount = update.message.text.split()
+        add_credit(int(target), int(amount))
+        await update.message.reply_text(f"Dah tambah {amount} kredit kat {target}. Baki dia: {get_credit(int(target))}")
+    except:
+        await update.message.reply_text("Cara: /tambah [ID user] [jumlah]\nContoh: /tambah 123456 10")
+
+async def cek(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await update.message.reply_text(f"Kredit kau: {get_credit(update.effective_user.id)}\n\nTaip /beli untuk topup.")
 
 async def on_button(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    q = update.callback_query
-    await q.answer()
-    data = q.data
-    if data == "back":
-        await q.edit_message_text("🤖 *MaxiBot - 30 Jenis AI Malaysia*\n\nPilih kategori dulu:", parse_mode="Markdown", reply_markup=main_menu())
-        return
-    if data.startswith("cat_"):
-        cat = data.replace("cat_", "")
-        await q.edit_message_text(f"{CAT_NAMES[cat]}\n\nPilih 1:", reply_markup=cat_menu(cat))
-        return
-    if data.startswith("ai_"):
-        _, cat, idx = data.split("_")
-        name = MENU[cat][int(idx)]
-        context.user_data["ai"] = name
-        await q.edit_message_text(f"✅ Kau pilih: *{name}*\n\nSekarang hantar 1 gambar.", parse_mode="Markdown")
+    q = update.callback_query; await q.answer()
+    if q.data == "beli": await q.edit_message_text(HARGA)
+    if q.data == "mula": await q.edit_message_text("Taip je arahan kau, contoh: tukar baju jadi merah\n\nLepas tu hantar gambar.")
+
+async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    context.user_data["prompt"] = update.message.text
+    await update.message.reply_text(f"Faham: {update.message.text}\n\nKredit kau: {get_credit(update.effective_user.id)}\n\nSekarang hantar 1 gambar.")
 
 async def on_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    name = context.user_data.get("ai")
-    if not name:
-        await update.message.reply_text("Tekan /start dulu, pilih 1 AI, baru hantar gambar ya 😊")
+    uid = update.effective_user.id
+    user_prompt = context.user_data.get("prompt", "make this photo beautiful")
+    prompt = f"{user_prompt}, ultra realistic, keep same face 100% identical, keep same person, high detail, sharp, professional photography, 4k, natural skin texture, perfect lighting, do not change face, do not distort"
+    if get_credit(uid) <= 0:
+        await update.message.reply_text("Kredit kau habis.\n\n" + HARGA)
         return
-    await update.message.reply_text(f"⏳ Tengah proses: *{name}* ...", parse_mode="Markdown")
+    await update.message.reply_text(f"AI tengah buat betul-betul: {user_prompt} ...\nTunggu 20-30 saat ya.")
     try:
-        photo = update.message.photo[-1]
-        f = await photo.get_file()
-        data = await f.download_as_bytearray()
-        img = Image.open(io.BytesIO(data)).convert("RGB")
-        img.thumbnail((1024, 1024))
-        img = ImageEnhance.Color(img).enhance(1.3)
-        img = ImageEnhance.Contrast(img).enhance(1.1)
-        d = ImageDraw.Draw(img)
-        d.rectangle([0, img.height-45, img.width, img.height], fill=(0,0,0))
-        d.text((10, img.height-35), f"MaxiBot - {name} (TEST)", fill=(255,255,255))
-        out = io.BytesIO()
-        img.save(out, format="JPEG")
-        out.seek(0)
-        await update.message.reply_photo(photo=out, caption=f"✅ Siap! *{name}*\n\nIni versi TEST.\n\nTekan /start untuk cuba AI lain.", parse_mode="Markdown")
-    except Exception as e:
-        await update.message.reply_text(f"Alamak error: {e}")
-
-app_bot = ApplicationBuilder().token(BOT_TOKEN).build()
-app_bot.add_handler(CommandHandler("start", start))
-app_bot.add_handler(CallbackQueryHandler(on_button))
-app_bot.add_handler(MessageHandler(filters.PHOTO, on_photo))
-def run_bot():
-    app_bot.run_polling()
-
-if __name__ == "__main__":
-    threading.Thread(target=lambda: flask_app.run(host="0.0.0.0", port=PORT), daemon=True).start()
-    run_bot()
