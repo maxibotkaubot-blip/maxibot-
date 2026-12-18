@@ -70,7 +70,7 @@ async def on_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text(f"Alamak error: {e}")
 
 def run_flask():
-    app = Flask(__name__)
+    flask_app = Flask(__name__)
     @app.route("/")
     def home():
         return "MaxiBot is Live!"
