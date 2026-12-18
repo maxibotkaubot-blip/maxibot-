@@ -52,4 +52,4 @@ async def on_button(update: Update, context: ContextTypes.DEFAULT_TYPE):
         cat = q.data.replace("cat_", "")
         lst = BIASA if cat == "biasa" else LIMITED
         kb = [[InlineKeyboardButton(x, callback_data=f"ai_{cat}_{i}")] for i, x in enumerate(lst)]
-        kb.append(
+        
